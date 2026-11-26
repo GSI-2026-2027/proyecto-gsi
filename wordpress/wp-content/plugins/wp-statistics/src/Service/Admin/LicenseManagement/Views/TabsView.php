@@ -12,6 +12,7 @@ use WP_Statistics\Abstracts\BaseTabView;
 use WP_Statistics\Exception\SystemErrorException;
 use WP_Statistics\Service\Admin\LicenseManagement\ApiCommunicator;
 use WP_Statistics\Service\Admin\LicenseManagement\LicenseHelper;
+use WP_Statistics\Service\Admin\LicenseManagement\Plugin\PluginHelper;
 use WP_Statistics\Service\Admin\NoticeHandler\Notice;
 use WP_Statistics\Service\Admin\LicenseManagement\LicenseManagerDataProvider;
 
@@ -26,6 +27,20 @@ class TabsView extends BaseTabView
     ];
 
     private $apiCommunicator;
+
+    /**
+     * Result of validating the license key sent in the URL, kept per key because this view is built more than once per request.
+     *
+     * @var array
+     */
+    private static $urlValidation = [];
+
+    /**
+     * Error from validating the URL key, shown once inside the page layout.
+     *
+     * @var \Exception|null
+     */
+    private $urlLicenseError = null;
 
     public function __construct()
     {
@@ -69,14 +84,21 @@ class TabsView extends BaseTabView
     {
         $license = Request::get('license_key');
 
-        if (!empty($license)) {
+        if (empty($license)) {
+            return;
+        }
+
+        if (!array_key_exists($license, self::$urlValidation)) {
             try {
                 $this->apiCommunicator->validateLicense($license);
+                self::$urlValidation[$license] = null;
             } catch (Exception $e) {
-                // Show a notice instead of letting a transient validation failure fatal the page.
-                Notice::renderNotice($e->getMessage(), $e->getCode(), 'error');
+                // Keep the error and show it inside the page, instead of letting a transient validation failure fatal the page.
+                self::$urlValidation[$license] = $e;
             }
         }
+
+        $this->urlLicenseError = self::$urlValidation[$license];
     }
 
     /**
@@ -232,7 +254,17 @@ class TabsView extends BaseTabView
                 // The free Premium tour has its own heading, so no page title bar there.
                 Admin_Template::get_template(LicenseHelper::isFreeOnly() ? ['layout/header'] : ['layout/header', 'layout/title'], $args);
             } else {
+                // A licensed site with every add-on already installed has nothing to download,
+                // so the Add License step stands alone instead of leading to a dead "Download Add-ons" step.
+                if ($this->isTab('add-license') && LicenseHelper::isValidLicenseAvailable() && !PluginHelper::hasAddonsToDownload()) {
+                    $args['tabs'] = array_slice($args['tabs'], 0, 2);
+                }
+
                 Admin_Template::get_template(['layout/header', 'layout/addon-header-steps'], $args);
+            }
+
+            if ($this->urlLicenseError) {
+                Notice::renderNotice($this->urlLicenseError->getMessage(), $this->urlLicenseError->getCode(), 'error');
             }
 
             View::load("pages/license-manager/$currentTab", $args);
