@@ -628,3 +628,28 @@ add_action('wp_footer', function () {
     </script>
     <?php
 });
+
+/* =========================================================
+   7. RUTAS RELATIVAS DINÁMICAS (FUNCIONA EN SUBCARPETA Y EN RAÍZ)
+   ========================================================= */
+add_action('template_redirect', function () {
+    if (is_admin() || wp_doing_ajax() || wp_is_json_request() || is_feed()) {
+        return;
+    }
+
+    $base = rtrim((string) parse_url(home_url(), PHP_URL_PATH), '/');
+    if ($base === '') {
+        return; // En puraylimpia.test y en producción (.org) no interviene
+    }
+
+    $prefix_no_slash = ltrim($base, '/');
+    $pattern = '#\b(href|src|action)=(["\'])/(?!/|' . preg_quote($prefix_no_slash, '#') . '(?:/|"|\'|\?|#|$))#i';
+
+    ob_start(function ($html) use ($pattern, $base) {
+        if (stripos($html, '<html') === false) {
+            return $html;
+        }
+        $fixed = preg_replace($pattern, '$1=$2' . $base . '/', $html);
+        return $fixed !== null ? $fixed : $html;
+    });
+}, 1);
