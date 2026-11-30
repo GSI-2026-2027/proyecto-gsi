@@ -1,5 +1,5 @@
 # BEGIN WpFastestCache
-# Modified Time: 26-11-26 0:53:56
+# Modified Time: 28-11-26 18:15:03
 <IfModule mod_rewrite.c>
 RewriteEngine On
 RewriteBase /
@@ -24,6 +24,7 @@ RewriteCond %{QUERY_STRING} (?:^|&)(?:yclid|yadclid|ymclid|ysclid|yzclid|yqrid|y
 RewriteCond %{QUERY_STRING} (?:^|&)utm_(?:source|medium|campaign|term|content)= [NC,OR]
 RewriteCond %{QUERY_STRING} (?:^|&)gclid|gbraid|wbraid|gclsrc= [NC,OR]
 RewriteCond %{QUERY_STRING} (?:^|&)srsltid= [NC]
+RewriteCond %{HTTP:Cookie} !wordpress_logged_in
 RewriteCond %{HTTP:Cookie} !comment_author_
 RewriteCond %{HTTP:Profile} !^[a-z0-9\"]+ [NC]
 RewriteCond %{DOCUMENT_ROOT}/wp-content/cache/all/$1/index.html -f [or]
@@ -44,6 +45,7 @@ Header set Expires "Mon, 29 Oct 1923 20:30:00 GMT"
 </ifModule>
 </FilesMatch>
 # END WpFastestCache
+
 
 
 

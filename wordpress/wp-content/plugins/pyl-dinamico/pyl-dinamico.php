@@ -575,6 +575,13 @@ add_shortcode('pyl_index_archivo', function ($atts) {
 });
 
 /* =========================================================
+   5B. ENCOLADO DE DASHICONS EN FRONTEND
+   ========================================================= */
+add_action('wp_enqueue_scripts', function () {
+    wp_enqueue_style('dashicons');
+});
+
+/* =========================================================
    6. HEADER INTELIGENTE (OCULTAR AL BAJAR / MOSTRAR AL SUBIR)
    ========================================================= */
 add_action('wp_footer', function () {
@@ -643,7 +650,7 @@ add_action('template_redirect', function () {
     }
 
     $prefix_no_slash = ltrim($base, '/');
-    $pattern = '#\b(href|src|action)=(["\'])/(?!/|' . preg_quote($prefix_no_slash, '#') . '(?:/|"|\'|\?|#|$))#i';
+    $pattern = '~\b(href|src|action|data)=(["\'])/(?!/|' . preg_quote($prefix_no_slash, '~') . '(?:/|"|\'|\?|#|$))~i';
 
     ob_start(function ($html) use ($pattern, $base) {
         if (stripos($html, '<html') === false) {
