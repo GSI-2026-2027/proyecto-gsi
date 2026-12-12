@@ -8,6 +8,7 @@ use WP_STATISTICS\Helper;
 use WP_STATISTICS\Menus;
 use WP_STATISTICS\TimeZone;
 use WP_Statistics\Service\Integrations\IntegrationHelper;
+use WP_Statistics\Service\Integrations\ConsentOnlyTracking;
 use WP_Statistics\Service\Debugger\Provider\VisitorProvider;
 
 $currentDate = TimeZone::getCurrentDate();
@@ -119,7 +120,7 @@ $consentAnonymous   = $consent && $consent->getKey() === 'borlabs_cookie' && $co
                     'svg'         => $trackerIcon,
                     'title'       => __('Tracker.js Not Found', 'wp-statistics'),
                     'description' => __('The tracker.js file is missing or incorrectly placed.', 'wp-statistics'),
-                    'content'     => sprintf('<div class="wps-mb-16 wps-debugger-desc">%1$s</div>%2$s', esc_html__('The tracker.js file is missing or incorrectly placed.', 'wp-statistics'), esc_html__('Oops! We couldn\'t find your tracker.js file. This means it might be missing or the path is incorrect.', 'wp-statistics')),
+                    'content'     => sprintf('<div class="wps-mb-16 wps-debugger-desc">%1$s</div>%2$s', esc_html__('The tracker.js file is missing or incorrectly placed.', 'wp-statistics'), esc_html__('WP Statistics couldn\'t find your tracker.js file. This means it might be missing or the path is incorrect.', 'wp-statistics')),
                     /* translators: %s: string value */
                     'suggestion'  => sprintf(__('Please ensure that the tracker.js file exists in the correct directory. Refer to our <a href="%s" target="_blank" rel="noopener">documentation</a> for guidance.', 'wp-statistics'), esc_url(WP_STATISTICS_SITE_URL . '/resources/troubleshoot-the-tracker/?utm_source=wp-statistics&utm_medium=link&utm_campaign=tracker-debugger')),
                     'status'      => 'danger'
@@ -289,6 +290,22 @@ $consentAnonymous   = $consent && $consent->getKey() === 'borlabs_cookie' && $co
                         'suggestion'  => $consentGuide,
                         'status'      => 'info'
                     ];
+
+                    // Same rule as the "Some Visitors Are Not Counted" notice (ConsentOnlyTracking).
+                    $consentOnly = ConsentOnlyTracking::getInfo();
+                    if (!empty($consentOnly)) {
+                        $atData['status']     = 'warning';
+                        $atData['content']    = sprintf(
+                            '<div class="wps-mb-16 wps-debugger-desc">%1$s</div>%2$s',
+                            esc_html($consentOnly['message']),
+                            $consentBrowser
+                        );
+                        $atData['suggestion'] = sprintf(
+                            '%1$s %2$s',
+                            ConsentOnlyTracking::getFixButton($consentOnly),
+                            $consentGuide
+                        );
+                    }
                 }
 
                 View::load("components/audit-card", $atData);
@@ -340,7 +357,7 @@ $consentAnonymous   = $consent && $consent->getKey() === 'borlabs_cookie' && $co
                     'svg'         => $cacheIcon,
                     'title'       => __('No Known Caching Plugins Detected', 'wp-statistics'),
                     'description' => __('No recognized caching plugins were detected.', 'wp-statistics'),
-                    'content'     => sprintf('<div class="wps-mb-16 wps-debugger-desc">%1$s</div>%2$s', esc_html__('No recognized caching plugins were detected.', 'wp-statistics'), esc_html__('We didn\'t detect any known caching plugins. If you\'re using a caching solution that\'s not recognized, it might still affect tracker.js.', 'wp-statistics')),
+                    'content'     => sprintf('<div class="wps-mb-16 wps-debugger-desc">%1$s</div>%2$s', esc_html__('No recognized caching plugins were detected.', 'wp-statistics'), esc_html__('WP Statistics didn\'t detect any known caching plugins. If you\'re using a caching solution that\'s not recognized, it might still affect tracker.js.', 'wp-statistics')),
                     'suggestion'  => __('Review your caching settings and consult our Caching guide for more information.', 'wp-statistics'),
                     'status'      => 'success'
                 ];
@@ -359,10 +376,10 @@ $consentAnonymous   = $consent && $consent->getKey() === 'borlabs_cookie' && $co
                     $cacheData = [
                         'svg'         => $cacheIcon,
                         'title'       => __('Caching Plugins Detected', 'wp-statistics'),
-                        'description' => __('We have detected the following caching plugin(s) active on your site:', 'wp-statistics'),
+                        'description' => __('WP Statistics detected the following caching plugin(s) on your site:', 'wp-statistics'),
                         'content'     => sprintf(
                             '<div class="wps-mb-16 wps-debugger-desc">%1$s</div>%2$s<div>%3$s</div>',
-                            esc_html__('We have detected the following caching plugin(s) active on your site:', 'wp-statistics'),
+                            esc_html__('WP Statistics detected the following caching plugin(s) on your site:', 'wp-statistics'),
                             $filterListsHtml,
                             esc_html__('Caching may interfere with tracker.js loading properly.', 'wp-statistics')
                         ),
@@ -464,27 +481,30 @@ $consentAnonymous   = $consent && $consent->getKey() === 'borlabs_cookie' && $co
                     <table width="100%" class="o-table wps-new-table">
                         <thead>
                         <tr>
+                            <th scope="col" class="wps-pd-l wps-visitor-table__visitor">
+                                <?php esc_html_e('Visitor', 'wp-statistics'); ?>
+                            </th>
                             <th class="wps-pd-l">
                                 <?php esc_html_e('Timestamp', 'wp-statistics'); ?>
                             </th>
-                            <th class="wps-pd-l">
-                                <?php esc_html_e('Visitor Information', 'wp-statistics'); ?>
+                            <th class="wps-pd-l start">
+                                <?php esc_html_e('Location', 'wp-statistics'); ?>
                             </th>
                         </tr>
                         </thead>
                         <tbody>
                         <?php foreach ($visitors->getLatestVisitors() as $visitor) : ?>
                             <tr>
+                                <td class="wps-pd-l wps-visitor-table__visitor">
+                                    <?php View::load("components/visitor-information", ['visitor' => $visitor]); ?>
+                                </td>
                                 <td class="wps-pd-l">
                                     <?php
                                     $visitDate = new DateTime($visitor->getLastView(true));
                                     echo esc_html(TimeZone::getElapsedTime($currentDate, $visitDate, $visitor->getLastView()));
                                     ?>
                                 </td>
-                                <td class="wps-pd-l">
-                                    <?php View::load("components/visitor-information", ['visitor' => $visitor]); ?>
-                                </td>
-                                <td class="wps-pd-l">
+                                <td class="wps-pd-l start">
                                     <div class="wps-country-flag wps-ellipsis-parent">
                                         <?php $location = Admin_Template::locationColumn($visitor->getLocation()->getCountryCode(), $visitor->getLocation()->getRegion(), $visitor->getLocation()->getCity()); ?>
                                         <a href="<?php echo esc_url(Menus::admin_url('geographic', ['type' => 'single-country', 'country' => $visitor->getLocation()->getCountryCode()])) ?>" class="wps-tooltip tooltipstered">

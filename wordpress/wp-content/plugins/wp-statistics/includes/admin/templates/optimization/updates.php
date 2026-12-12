@@ -2,6 +2,7 @@
 
 if (!defined('ABSPATH')) exit; // Exit if accessed directly
 
+use WP_STATISTICS\DB;
 use WP_Statistics\Service\Database\Managers\SchemaMaintainer;
 use WP_Statistics\Service\Database\Migrations\BackgroundProcess\BackgroundProcessFactory;
 
@@ -114,11 +115,22 @@ $databaseStatus    = $schemaCheckResult['status'] ?? null;
                         <div class="wps-alert wps-alert__danger">
                             <div class="wps-g-0">
                                 <b><?php esc_html_e('Detected Schema Issues', 'wp-statistics'); ?></b>
-                                <p class="description"><?php echo wp_kses(__('We’ve found the following inconsistencies. Click <b>Repair Schema Issues</b> to fix them automatically.', 'wp-statistics'), ['b' => []]); ?></p>
+                                <p class="description"><?php echo wp_kses(__('WP Statistics found the following inconsistencies. Click <b>Repair Schema Issues</b> to fix them automatically.', 'wp-statistics'), ['b' => []]); ?></p>
                                 <ul class="wps-alert-list">
                                     <?php
                                     if (!empty($schemaCheckResult['issues']) && is_array($schemaCheckResult['issues'])) {
                                         foreach ($schemaCheckResult['issues'] as $issue) {
+                                            if ($issue['type'] === 'table_crashed' || $issue['type'] === 'table_unreadable') {
+                                                $message = $issue['type'] === 'table_crashed'
+                                                    /* translators: %s: table name */
+                                                    ? __('Table %s is damaged (crashed). Click Repair to fix it.', 'wp-statistics')
+                                                    /* translators: %s: table name */
+                                                    : __('Table %s cannot be read. Ask your host to check this table.', 'wp-statistics');
+                                                echo '<li><b>' . esc_html(sprintf($message, DB::table($issue['table']))) . '</b><br>';
+                                                /* translators: %s: database error message */
+                                                echo esc_html(sprintf(__('Database said: %s', 'wp-statistics'), $issue['message'])) . '</li>';
+                                            }
+
                                             if ($issue['type'] === 'missing_column') {
                                                 $message = sprintf(
                                                     '%1$s.%2$s — %3$s',

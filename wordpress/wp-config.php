@@ -89,7 +89,29 @@ define( 'WP_DEBUG', false );
 
 /* Add any custom values between this line and the "stop editing" line. */
 
+// Detección dinámica de host y HTTPS para VS Code Dev Tunnels y localhost
+$pyl_host = !empty($_SERVER['HTTP_X_FORWARDED_HOST'])
+    ? trim(explode(',', $_SERVER['HTTP_X_FORWARDED_HOST'])[0])
+    : ($_SERVER['HTTP_HOST'] ?? 'localhost');
 
+$pyl_is_https = (
+    (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ||
+    (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && stripos($_SERVER['HTTP_X_FORWARDED_PROTO'], 'https') !== false) ||
+    stripos($pyl_host, 'devtunnels.ms') !== false
+);
+
+if ($pyl_is_https) {
+    $_SERVER['HTTPS'] = 'on';
+}
+
+$pyl_scheme = $pyl_is_https ? 'https' : 'http';
+
+if (!defined('WP_HOME')) {
+    define('WP_HOME', $pyl_scheme . '://' . $pyl_host . '/proyecto-gsi/wordpress');
+}
+if (!defined('WP_SITEURL')) {
+    define('WP_SITEURL', $pyl_scheme . '://' . $pyl_host . '/proyecto-gsi/wordpress');
+}
 
 /* That's all, stop editing! Happy publishing. */
 

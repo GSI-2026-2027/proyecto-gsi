@@ -637,26 +637,39 @@ add_action('wp_footer', function () {
 });
 
 /* =========================================================
-   7. RUTAS RELATIVAS DINÁMICAS (FUNCIONA EN SUBCARPETA Y EN RAÍZ)
+   7. RUTAS RELATIVAS DINÁMICAS + SOPORTE TÚNEL EXTERNO HTTPS
    ========================================================= */
 add_action('template_redirect', function () {
     if (is_admin() || wp_doing_ajax() || wp_is_json_request() || is_feed()) {
         return;
     }
 
-    $base = rtrim((string) parse_url(home_url(), PHP_URL_PATH), '/');
-    if ($base === '') {
-        return; // En puraylimpia.test y en producción (.org) no interviene
-    }
+    $home = rtrim(home_url(), '/');
+    $base = rtrim((string) parse_url($home, PHP_URL_PATH), '/');
+    $host = (string) parse_url($home, PHP_URL_HOST);
 
     $prefix_no_slash = ltrim($base, '/');
-    $pattern = '~\b(href|src|action|data)=(["\'])/(?!/|' . preg_quote($prefix_no_slash, '~') . '(?:/|"|\'|\?|#|$))~i';
+    $pattern = $base !== ''
+        ? '#\b(href|src|action)=(["\'])/(?!/|' . preg_quote($prefix_no_slash, '#') . '(?:/|"|\'|\?|#|$))#i'
+        : null;
 
-    ob_start(function ($html) use ($pattern, $base) {
+    ob_start(function ($html) use ($pattern, $base, $home, $host) {
         if (stripos($html, '<html') === false) {
             return $html;
         }
-        $fixed = preg_replace($pattern, '$1=$2' . $base . '/', $html);
-        return $fixed !== null ? $fixed : $html;
+        if ($host !== '' && $host !== 'localhost' && $host !== '127.0.0.1') {
+            $html = str_replace(
+                ['http://localhost/proyecto-gsi/wordpress', 'https://localhost/proyecto-gsi/wordpress'],
+                $home,
+                $html
+            );
+        }
+        if ($pattern !== null) {
+            $fixed = preg_replace($pattern, '$1=$2' . $base . '/', $html);
+            if ($fixed !== null) {
+                $html = $fixed;
+            }
+        }
+        return $html;
     });
 }, 1);

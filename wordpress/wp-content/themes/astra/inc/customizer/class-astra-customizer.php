@@ -184,7 +184,25 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
 		 * @return bool
 		 */
 		public static function is_customizer_context() {
-			return is_admin() || is_customize_preview() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI );
+			return is_admin() || is_customize_preview() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) || doing_action( 'customize_register' );
+		}
+
+		/**
+		 * Boot the Customizer for a manager built outside the usual contexts (e.g. by a plugin during a REST request).
+		 *
+		 * Runs first on customize_register so the config base, configurations and section types are registered
+		 * before any other callback needs them. Such a manager is not stored in the global, which Astra's
+		 * controls read, so it is set here when empty.
+		 *
+		 * @param WP_Customize_Manager $wp_customize Theme Customizer object.
+		 * @since 4.14.3
+		 * @return void
+		 */
+		public static function boot_for_manual_manager( $wp_customize ) {
+			if ( empty( $GLOBALS['wp_customize'] ) ) {
+				$GLOBALS['wp_customize'] = $wp_customize; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Core leaves it unset for a manager created by hand.
+			}
+			self::get_instance();
 		}
 
 		/**
@@ -1247,6 +1265,7 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
 				'tabbed_sections'         => self::get_tabbed_sections(),
 				'component_limit'         => Astra_Builder_Helper::$component_limit,
 				'is_site_rtl'             => is_rtl(),
+				'sale'                    => astra_get_bfcm_sale_data(),
 				'defaults'                => $this->get_control_defaults(),
 				'isWP_5_9'                => astra_wp_version_compare( '5.8.99', '>=' ),
 				'googleFonts'             => array(),
@@ -1312,7 +1331,8 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
 			wp_enqueue_script(
 				'astra-google-fonts-loader',
 				ASTRA_THEME_URI . 'assets/js/' . $dir_name . '/customizer-google-fonts' . $file_prefix . '.js',
-				array( 'jquery', 'customize-controls' ),
+				// AstTypography (plain controls script) must be loaded first: it binds the astraGoogleFontsLoaded listener.
+				array( 'jquery', 'customize-controls', 'astra-custom-control-plain-script' ),
 				ASTRA_THEME_VERSION,
 				true
 			);
@@ -1984,7 +2004,12 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
 		}
 
 		/**
-		 * Generates HTML for font dropdown.
+		 * Generates HTML for the font dropdown: default, system fonts and anything added on
+		 * `astra_customizer_font_list`.
+		 *
+		 * Google fonts are no longer inlined here. The list arrives through the `astra_load_google_fonts`
+		 * AJAX call (see customizer-google-fonts.js) and AstTypography._fontOptionsHtml() appends the
+		 * "Google" optgroup client-side, which keeps ~140 KB of HTML out of every customizer load.
 		 *
 		 * @return string
 		 */
@@ -1998,7 +2023,6 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
 			<optgroup label="<?php echo esc_attr_e( 'Other System Fonts', 'astra' ); ?>">
 				<?php
 				$system_fonts = Astra_Font_Families::get_system_fonts();
-				$google_fonts = Astra_Font_Families::get_google_fonts();
 
 				foreach ( $system_fonts as $name => $variants ) {
 					?>
@@ -2013,20 +2037,7 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
 			 * Filter to add custom font list into customizer.
 			 */
 			do_action( 'astra_customizer_font_list', '' );
-			?>
 
-			<optgroup label="Google">
-				<?php
-				foreach ( $google_fonts as $name => $single_font ) {
-					$category = astra_get_prop( $single_font, '1' );
-					?>
-					<option value="<?php echo "'" . esc_attr( $name ) . "', " . esc_attr( $category ); ?>"><?php echo esc_html( $name ); ?></option>
-					<?php
-				}
-				?>
-			</optgroup>
-
-			<?php
 			return ob_get_clean();
 		}
 
@@ -2060,7 +2071,8 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
 			$localize_array = array(
 				'headerBreakpoint'                     => astra_header_break_point(),
 				'includeAnchorsInHeadindsCss'          => Astra_Dynamic_CSS::anchors_in_css_selectors_heading(),
-				'googleFonts'                          => Astra_Font_Families::get_google_fonts(),
+				// customizer-preview.js only asks `fontName in googleFonts`; ship the names, not the variants.
+				'googleFonts'                          => array_fill_keys( array_keys( Astra_Font_Families::get_google_fonts() ), true ),
 				'page_builder_button_style_css'        => Astra_Dynamic_CSS::page_builder_button_style_css(),
 				'elementor_default_color_font_setting' => Astra_Dynamic_CSS::elementor_default_color_font_setting(),
 				'dynamic_partial_options'              => self::$dynamic_options['partials'],
@@ -2283,9 +2295,12 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
  * generate_logo_by_width(), is_astra_customizer(), logo_image_sizes()) remain
  * available because they don't require the instance. WP-Cron and WP-CLI are included
  * because customize_register also fires there, when core publishes a scheduled changeset.
+ * Elsewhere (e.g. REST), a plugin may build its own WP_Customize_Manager, so boot on its customize_register.
  */
 if ( Astra_Customizer::is_customizer_context() ) {
 	Astra_Customizer::get_instance();
+} else {
+	add_action( 'customize_register', array( 'Astra_Customizer', 'boot_for_manual_manager' ), PHP_INT_MIN );
 }
 
 /**

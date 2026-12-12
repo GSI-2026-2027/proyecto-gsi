@@ -3,8 +3,8 @@ Contributors: veronalabs, mostafa.s1990, kashani, GregRoss
 Donate link: https://wp-statistics.com/donate/
 Tags: analytics, google analytics, gdpr, stats, cookieless
 Requires at least: 6.6
-Tested up to: 7.1
-Stable tag: 14.17.0
+Tested up to: 7.2
+Stable tag: 14.17.2
 Requires PHP: 7.4
 License: GPL-2.0+
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -19,8 +19,8 @@ Discover privacy-friendly analytics with [WP Statistics](https://wp-statistics.c
 = Privacy-Friendly by Default (GDPR and Data Privacy) =
 WP Statistics is privacy-friendly by default. Whether you need consent depends on your country and your settings.
 
-* We do not use cookies
-* We do not store personally identifiable information (PII) by default
+* WP Statistics does not use cookies
+* WP Statistics does not collect names or emails by default. A link's UTM tags are saved as they are.
 * 100% data ownership. Data is entirely created and stored on your server
 * Enhance IP Hashing with Random Daily Salt Mechanism
 * Features to export and delete data for GDPR
@@ -119,17 +119,17 @@ WP Statistics supports WordPress Multi-Site/Network installations. In the networ
 == Screenshots ==
 
 1. Overview: Visitors, views, top pages and sources on one screen.
-2. Visitor journey: See where every visit started, where it ended, and who bounced.
-3. Traffic Sources: Search, social, AI assistants like ChatGPT and paid ads, side by side.
-4. Visitor card: Location, browser and device for any visitor. IP hidden when hashed.
-5. Content Analytics: Views, visitors, bounce and exit rate for every post and page.
+2. Visitor Journey: Every page a visitor saw, the campaign that brought them, and what they clicked.
+3. Traffic Sources: Search, social, AI assistants and paid ads, with matching totals.
+4. Visitor Card: Location, device and campaign for any visitor. IP hidden when hashed.
+5. Content Analytics: Views, visitors and bounce rate for every post, page and category.
 6. Privacy Audit: Check every privacy setting in one place and fix issues in one click.
 7. Editor panel: A post's views and visitors, right in the block editor.
 8. Author leaderboard: See which writers bring the most readers.
 9. Geographic: Visitors by country on a map, plus regions and cities.
 10. Devices: Browsers, systems, device types and models, with share bars.
 11. Real-Time Stats: Watch visitors arrive live and see what they read right now.
-12. Campaigns: Visitors and views for every UTM campaign.
+12. Campaigns: See which campaign brought each visit.
 13. Search Console: Google clicks, impressions and search terms next to your stats.
 14. Goals: Set a goal, like a sign-up, and see your conversion rate.
 15. Link Tracker: See which outgoing links people click most.
@@ -145,6 +145,28 @@ WP Statistics supports WordPress Multi-Site/Network installations. In the networ
 25. Optimization: Clean old data and keep your database small.
 
 == Changelog ==
+= 14.17.2 - 2026-12-01 =
+- **New:** See which campaign brought each visit. Visits with UTM tags get a campaign label.
+- **New:** Redesigned Referrals overview with clear cards, matching totals and a Free / Paid switch.
+- **New:** The post report shows channels, where readers go next, and campaigns.
+- **Enhancement:** Easier-to-read visitor pages, with the Visitor column first.
+- **Enhancement:** The visitor card glides from row to row instead of fading out and in.
+- **Enhancement:** Page Insights shows newly published posts, 404 sources and exit rate.
+- **Enhancement:** "Last year" in the date picker.
+- **Fix:** Faster Views columns on big sites.
+- **Fix:** The monthly email report goes out on the 1st.
+- **Fix:** Repair tool fixes crashed tables, right names for Anguilla and Bonaire, no PHP 8.4 notices.
+
+= 14.17.1 - 2026-11-27 =
+- **Enhancement:** Improved the visitor card: the IP, hash or user name is back on each row, and clicking it opens the visitor's journey.
+- **Enhancement:** A notice when your cookie banner stops visitors from being counted, with a one-click fix.
+- **Enhancement:** Tested with WordPress 7.2.
+- **Fix:** Updating no longer turns on the WP Consent API integration by itself.
+- **Fix:** Posts no longer show 0 views after their address was a 404 earlier the same day.
+- **Fix:** The Privacy Audit now matches the consent notice and names the settings that need consent.
+- **Fix:** "Random post" visits on WordPress 7.2 are no longer counted twice with server-side tracking.
+- **Fix:** No more PHP 8.5 and 8.6 deprecation notices from the search engine and social media charts.
+
 = 14.17.0 - 2026-11-25 =
 Read the [14.17 release post](https://wp-statistics.com/blog/wp-statistics-14-17/) for screenshots and details.
 - **New:** Refreshed admin design: cards, share bars, compact tables and new Premium pages.
