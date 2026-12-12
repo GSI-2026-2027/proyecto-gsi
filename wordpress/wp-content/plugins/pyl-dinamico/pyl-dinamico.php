@@ -631,6 +631,19 @@ add_action('wp_footer', function () {
           ticking = true;
         }
       }, { passive: true });
+
+      // Bloquear clic/salto a "#" en padres con desplegable del menú superior (y abrir submenú en móvil)
+      document.querySelectorAll('.main-header-menu .menu-item-has-children > a.menu-link[href="#"]').forEach(function (link) {
+        link.addEventListener('click', function (e) {
+          e.preventDefault();
+          const mobileDrawer = link.closest('#ast-mobile-popup, .ast-mobile-popup-content, .ast-mobile-header-wrap');
+          if (mobileDrawer) {
+            const li = link.closest('li.menu-item-has-children');
+            const toggle = li ? li.querySelector(':scope > button.ast-menu-toggle') : null;
+            if (toggle) toggle.click();
+          }
+        });
+      });
     })();
     </script>
     <?php
@@ -646,30 +659,130 @@ add_action('template_redirect', function () {
 
     $home = rtrim(home_url(), '/');
     $base = rtrim((string) parse_url($home, PHP_URL_PATH), '/');
-    $host = (string) parse_url($home, PHP_URL_HOST);
+    $host = strtolower((string) parse_url($home, PHP_URL_HOST));
 
     $prefix_no_slash = ltrim($base, '/');
-    $pattern = $base !== ''
-        ? '#\b(href|src|action)=(["\'])/(?!/|' . preg_quote($prefix_no_slash, '#') . '(?:/|"|\'|\?|#|$))#i'
+    $attr_pattern = $base !== ''
+        ? '~\b(href|src|action|poster|data-src|data)=(["\'])/(?!/|' . preg_quote($prefix_no_slash, '~') . '(?:/|"|\'|\?|#|$))~i'
+        : null;
+    $srcset_pattern = $base !== ''
+        ? '~\b(srcset|data-srcset)=(["\'])(.*?)\2~is'
+        : null;
+    $srcset_item_pattern = $base !== ''
+        ? '~(^|,\s*)/(?!/|' . preg_quote($prefix_no_slash, '~') . '(?:/|\s|,|\?|#|$))~i'
         : null;
 
-    ob_start(function ($html) use ($pattern, $base, $home, $host) {
+    ob_start(function ($html) use ($attr_pattern, $srcset_pattern, $srcset_item_pattern, $base, $home, $host) {
         if (stripos($html, '<html') === false) {
             return $html;
         }
-        if ($host !== '' && $host !== 'localhost' && $host !== '127.0.0.1') {
+        if ($host !== '' && !in_array($host, ['localhost', '127.0.0.1'], true)) {
+            $home_escaped = str_replace('/', '\/', $home);
             $html = str_replace(
-                ['http://localhost/proyecto-gsi/wordpress', 'https://localhost/proyecto-gsi/wordpress'],
-                $home,
+                [
+                    'http://localhost/proyecto-gsi/wordpress',
+                    'https://localhost/proyecto-gsi/wordpress',
+                    'http://127.0.0.1/proyecto-gsi/wordpress',
+                    'https://127.0.0.1/proyecto-gsi/wordpress',
+                    'http:\/\/localhost\/proyecto-gsi\/wordpress',
+                    'https:\/\/localhost\/proyecto-gsi\/wordpress',
+                ],
+                [
+                    $home,
+                    $home,
+                    $home,
+                    $home,
+                    $home_escaped,
+                    $home_escaped,
+                ],
                 $html
             );
+        } elseif ($host === 'localhost' || $host === '127.0.0.1') {
+            $html = str_replace('https://' . $host . '/proyecto-gsi/wordpress', $home, $html);
         }
-        if ($pattern !== null) {
-            $fixed = preg_replace($pattern, '$1=$2' . $base . '/', $html);
+        if ($attr_pattern !== null) {
+            $fixed = preg_replace($attr_pattern, '$1=$2' . $base . '/', $html);
             if ($fixed !== null) {
                 $html = $fixed;
+            }
+        }
+        if ($srcset_pattern !== null && $srcset_item_pattern !== null) {
+            $fixed_srcset = preg_replace_callback($srcset_pattern, function ($m) use ($srcset_item_pattern, $base) {
+                $rewritten = preg_replace($srcset_item_pattern, '$1' . $base . '/', $m[3]);
+                return $m[1] . '=' . $m[2] . ($rewritten !== null ? $rewritten : $m[3]) . $m[2];
+            }, $html);
+            if ($fixed_srcset !== null) {
+                $html = $fixed_srcset;
             }
         }
         return $html;
     });
 }, 1);
+
+/* =========================================================
+   8. EXPANSIÓN DE PATRONES SINCRONIZADOS EN ANÁLISIS YOAST SEO
+   ========================================================= */
+add_action('enqueue_block_editor_assets', function () {
+    $blocks = get_posts([
+        'post_type'      => 'wp_block',
+        'post_status'    => 'publish',
+        'posts_per_page' => -1,
+    ]);
+    if (empty($blocks)) {
+        return;
+    }
+
+    $map = [];
+    foreach ($blocks as $b) {
+        $map[(int) $b->ID] = $b->post_content;
+    }
+
+    wp_register_script('pyl-yoast-patterns', '', [], '1.0', true);
+    wp_enqueue_script('pyl-yoast-patterns');
+    wp_add_inline_script(
+        'pyl-yoast-patterns',
+        'window.pylSyncedPatterns = ' . wp_json_encode($map) . ";\n" . <<<'JS'
+(function () {
+  const patterns = window.pylSyncedPatterns || {};
+  function expandSyncedPatterns(content, depth) {
+    if (!content || typeof content !== 'string' || depth > 5) return content;
+    return content.replace(/<!--\s*wp:block\s+\{[^}]*"ref"\s*:\s*(\d+)[^}]*\}\s*\/-->/g, function (match, id) {
+      const replacement = patterns[id];
+      return typeof replacement === 'string'
+        ? expandSyncedPatterns(replacement, depth + 1)
+        : match;
+    });
+  }
+
+  function registerWithYoast() {
+    if (!window.YoastSEO || !window.YoastSEO.app || typeof window.YoastSEO.app.registerPlugin !== 'function') {
+      return false;
+    }
+    if (window.__pylYoastPatternsRegistered) return true;
+    window.__pylYoastPatternsRegistered = true;
+
+    window.YoastSEO.app.registerPlugin('PylSyncedPatterns', { status: 'ready' });
+    window.YoastSEO.app.registerModification('content', function (data) {
+      return expandSyncedPatterns(data, 0);
+    }, 'PylSyncedPatterns', 10);
+
+    if (typeof window.YoastSEO.app.refresh === 'function') {
+      window.YoastSEO.app.refresh();
+    }
+    return true;
+  }
+
+  window.addEventListener('YoastSEO:ready', registerWithYoast);
+  if (!registerWithYoast()) {
+    let attempts = 0;
+    const timer = setInterval(function () {
+      attempts++;
+      if (registerWithYoast() || attempts >= 60) {
+        clearInterval(timer);
+      }
+    }, 250);
+  }
+})();
+JS
+    );
+});

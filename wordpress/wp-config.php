@@ -94,7 +94,8 @@ $pyl_host = !empty($_SERVER['HTTP_X_FORWARDED_HOST'])
     ? trim(explode(',', $_SERVER['HTTP_X_FORWARDED_HOST'])[0])
     : ($_SERVER['HTTP_HOST'] ?? 'localhost');
 
-$pyl_is_https = (
+$pyl_is_local = in_array(strtolower(explode(':', $pyl_host)[0]), ['localhost', '127.0.0.1'], true);
+$pyl_is_https = !$pyl_is_local && (
     (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ||
     (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && stripos($_SERVER['HTTP_X_FORWARDED_PROTO'], 'https') !== false) ||
     stripos($pyl_host, 'devtunnels.ms') !== false
